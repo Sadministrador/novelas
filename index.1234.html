@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SX TV</title>
+<meta name="description" content="SX TV — transmissão ao vivo">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
+
+<!-- PWA -->
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SX TV">
+<meta name="mobile-web-app-capable" content="yes">
+
+<style>
+  :root{
+    --black:#000000;
+    --ink:#0a0a0a;
+    --red:#e4181c;
+    --red-dim:#7a0e10;
+    --white:#f5f5f5;
+    --grey:#8a8a8a;
+    --focus:#ff5a5d;
+  }
+
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    background:var(--black);
+    color:var(--white);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    min-height:100vh;
+    min-height:100dvh;
+    overflow-x:hidden;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{animation-duration:0.001ms !important; transition-duration:0.001ms !important;}
+  }
+
+  /* subtle broadcast glow behind everything, one bold accent, nothing else decorated */
+  .glow{
+    position:fixed; inset:0; z-index:0; pointer-events:none;
+    background:
+      radial-gradient(60vmax 60vmax at 50% 18%, rgba(228,24,28,0.16), transparent 60%);
+  }
+
+  .stage{
+    position:relative; z-index:1;
+    min-height:100vh; min-height:100dvh;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    padding:6vh 6vw;
+    text-align:center;
+  }
+
+  .wordmark{
+    display:inline-flex; align-items:baseline; gap:.09em;
+    font-weight:900; letter-spacing:-0.02em;
+    line-height:1;
+    user-select:none;
+    margin-bottom:clamp(2.5rem, 6vh, 4rem);
+  }
+  .wordmark .sx{
+    font-size:clamp(3.2rem, 11vw, 7rem);
+    transform:skewX(-6deg);
+  }
+  .wordmark .s{color:var(--red);}
+  .wordmark .x{color:var(--white);}
+  .wordmark .tv{
+    font-size:clamp(3.2rem, 11vw, 7rem);
+    font-weight:900;
+    color:var(--white);
+    letter-spacing:-0.02em;
+    margin-left:.15em;
+  }
+
+  .panel{
+    width:100%;
+    max-width:420px;
+    display:flex; flex-direction:column; align-items:stretch; gap:1.1rem;
+  }
+
+  .field{ text-align:left; }
+  .field label{
+    display:block;
+    font-size:0.95rem;
+    color:var(--grey);
+    margin-bottom:.5rem;
+  }
+  .field input[type="password"],
+  .field input[type="url"],
+  .field input[type="text"]{
+    width:100%;
+    background:transparent;
+    border:none;
+    border-bottom:2px solid #333;
+    color:var(--white);
+    font-size:1.15rem;
+    padding:.7rem .1rem;
+    outline:none;
+    transition:border-color .15s ease;
+  }
+  .field input::placeholder{color:#555;}
+  .field input:focus{border-color:var(--red);}
+  .field input:focus-visible{outline:2px solid var(--focus); outline-offset:4px;}
+
+  .hint{ font-size:.85rem; color:#7a4243; min-height:1.2em; text-align:left; }
+
+  .stepper{
+    display:flex; align-items:center; justify-content:space-between;
+    border-bottom:2px solid #333; padding:.4rem 0;
+  }
+  .stepper .val{
+    font-size:1.4rem; font-weight:700;
+    min-width:9ch; text-align:center;
+  }
+  .stepper button{
+    width:2.75rem; height:2.75rem;
+    border-radius:50%;
+    border:2px solid #333;
+    background:transparent;
+    color:var(--white);
+    font-size:1.4rem;
+    line-height:1;
+    cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    transition:border-color .15s ease, background .15s ease;
+  }
+  .stepper button:hover{border-color:var(--red);}
+  .stepper button:focus-visible{outline:2px solid var(--focus); outline-offset:3px;}
+  .stepper button:active{background:var(--red-dim);}
+
+  .btn{
+    appearance:none; border:none; cursor:pointer;
+    background:var(--red);
+    color:var(--white);
+    font-size:1.05rem;
+    font-weight:800;
+    letter-spacing:0.02em;
+    padding:1rem 1.4rem;
+    border-radius:6px;
+    transition:transform .12s ease, background .15s ease, box-shadow .15s ease;
+  }
+  .btn:hover{background:#ff2226;}
+  .btn:active{transform:scale(0.98);}
+  .btn:focus-visible{outline:3px solid var(--focus); outline-offset:3px;}
+  .btn:disabled{background:#4a2223; color:#8a6667; cursor:not-allowed;}
+
+  .btn-watch{
+    font-size:clamp(1.2rem, 3.4vw, 1.6rem);
+    padding:1.3rem 3.2rem;
+    box-shadow:0 0 0 rgba(228,24,28,0.5);
+    animation:pulse 2.4s ease-in-out infinite;
+  }
+  @keyframes pulse{
+    0%,100%{ box-shadow:0 0 0 rgba(228,24,28,0.35); }
+    50%{ box-shadow:0 0 28px rgba(228,24,28,0.55); }
+  }
+
+  .link-plain{
+    background:none; border:none; color:#666; font-size:.85rem;
+    cursor:pointer; padding:.6rem; margin-top:.5rem;
+  }
+  .link-plain:hover{color:var(--grey);}
+  .link-plain:focus-visible{outline:2px solid var(--focus);}
+
+  [hidden]{display:none !important;}
+
+  /* Player */
+  .player{
+    position:fixed; inset:0; z-index:20;
+    background:#000;
+    width:100vw; height:100vh; height:100dvh;
+  }
+  .player iframe{
+    width:100%; height:100%; border:0; display:block;
+  }
+  .player .close{
+    position:absolute; top:max(1rem, env(safe-area-inset-top)); right:max(1rem, env(safe-area-inset-right));
+    width:2.75rem; height:2.75rem; border-radius:50%;
+    background:rgba(0,0,0,0.55);
+    border:1px solid rgba(255,255,255,0.25);
+    color:var(--white);
+    font-size:1.4rem;
+    cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    z-index:2;
+  }
+  .player .close:focus-visible{outline:2px solid var(--focus);}
+
+  /* Modal for admin access from watch screen */
+  .modal-backdrop{
+    position:fixed; inset:0; z-index:30;
+    background:rgba(0,0,0,0.75);
+    display:flex; align-items:center; justify-content:center;
+    padding:6vw;
+  }
+  .modal{
+    width:100%; max-width:380px;
+    background:var(--ink);
+    border:1px solid #262626;
+    border-radius:10px;
+    padding:1.75rem;
+    display:flex; flex-direction:column; gap:1rem;
+  }
+  .modal h2{
+    margin:0; font-size:1.1rem; font-weight:800; color:var(--white);
+  }
+
+  .settings-toggle{
+    position:fixed;
+    left:max(1rem, env(safe-area-inset-left));
+    bottom:max(1rem, env(safe-area-inset-bottom));
+    z-index:15;
+    width:2.5rem; height:2.5rem;
+    border-radius:50%;
+    border:1px solid #262626;
+    background:rgba(255,255,255,0.03);
+    color:#4a4a4a;
+    font-size:1.1rem;
+    cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    opacity:0.55;
+    transition:opacity .15s ease;
+  }
+  .settings-toggle:hover{opacity:1;}
+  .settings-toggle:focus-visible{outline:2px solid var(--focus); opacity:1;}
+
+  /* Floating install button */
+  .install-fab{
+    position:fixed;
+    right:max(1.1rem, env(safe-area-inset-right));
+    bottom:max(1.1rem, env(safe-area-inset-bottom));
+    z-index:40;
+    display:flex; align-items:center; gap:.6rem;
+    background:var(--white);
+    color:#111;
+    border:none;
+    border-radius:999px;
+    padding:.85rem 1.2rem .85rem .9rem;
+    font-weight:800;
+    font-size:.95rem;
+    cursor:pointer;
+    box-shadow:0 6px 24px rgba(0,0,0,0.45);
+    animation:float 2.6s ease-in-out infinite;
+  }
+  .install-fab svg{width:1.25rem; height:1.25rem; flex:none;}
+  .install-fab:focus-visible{outline:3px solid var(--focus); outline-offset:3px;}
+  @keyframes float{
+    0%,100%{ transform:translateY(0); }
+    50%{ transform:translateY(-6px); }
+  }
+
+  .status-line{
+    margin-top:.75rem; font-size:.85rem; color:var(--grey);
+  }
+
+  @media (min-width: 900px){
+    .panel{ max-width:460px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="glow" aria-hidden="true"></div>
+
+<!-- ===== TELA: pedir senha (sem transmissão ativa) ===== -->
+<main id="screen-login" class="stage" hidden>
+  <div class="wordmark" aria-label="SX TV">
+    <span class="sx"><span class="s">S</span><span class="x">X</span></span><span class="tv">TV</span>
+  </div>
+  <form class="panel" id="form-login" autocomplete="off">
+    <div class="field">
+      <label for="input-password">Senha</label>
+      <input type="password" id="input-password" name="password" placeholder="Digite a senha" required autocomplete="off">
+    </div>
+    <p class="hint" id="login-hint" role="alert"></p>
+    <button type="submit" class="btn">Entrar</button>
+  </form>
+</main>
+
+<!-- ===== TELA: painel do administrador (definir link e duração) ===== -->
+<main id="screen-admin" class="stage" hidden>
+  <div class="wordmark" aria-label="SX TV">
+    <span class="sx"><span class="s">S</span><span class="x">X</span></span><span class="tv">TV</span>
+  </div>
+  <form class="panel" id="form-admin" autocomplete="off">
+    <div class="field">
+      <label for="input-link">Link da transmissão (VDO.Ninja)</label>
+      <input type="url" id="input-link" name="link" placeholder="https://vdo.ninja/?view=..." required>
+    </div>
+    <div class="field">
+      <label>Duração no ar</label>
+      <div class="stepper">
+        <button type="button" id="btn-hours-minus" aria-label="Diminuir horas">−</button>
+        <span class="val"><span id="hours-value">1</span> hora(s)</span>
+        <button type="button" id="btn-hours-plus" aria-label="Aumentar horas">+</button>
+      </div>
+    </div>
+    <p class="hint" id="admin-hint" role="alert"></p>
+    <button type="submit" class="btn">Salvar e transmitir</button>
+  </form>
+</main>
+
+<!-- ===== TELA: apenas o botão assistir (transmissão ativa) ===== -->
+<main id="screen-watch" class="stage" hidden>
+  <div class="wordmark" aria-label="SX TV">
+    <span class="sx"><span class="s">S</span><span class="x">X</span></span><span class="tv">TV</span>
+  </div>
+  <button id="btn-watch" class="btn btn-watch">Assistir</button>
+</main>
+
+<!-- botão discreto para o administrador reabrir as configurações -->
+<button id="btn-settings" class="settings-toggle" aria-label="Configurações" hidden>⚙</button>
+
+<!-- modal de senha para reabrir configurações durante transmissão ativa -->
+<div id="modal-reauth" class="modal-backdrop" hidden>
+  <div class="modal">
+    <h2>Editar transmissão</h2>
+    <form id="form-reauth" autocomplete="off">
+      <div class="field">
+        <label for="input-password-2">Senha</label>
+        <input type="password" id="input-password-2" name="password" placeholder="Digite a senha" required autocomplete="off">
+      </div>
+      <p class="hint" id="reauth-hint" role="alert"></p>
+      <div style="display:flex; gap:.6rem; margin-top:.9rem;">
+        <button type="button" id="btn-reauth-cancel" class="btn" style="background:#262626; flex:1;">Cancelar</button>
+        <button type="submit" class="btn" style="flex:1;">Entrar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ===== player em tela cheia ===== -->
+<div id="player" class="player" hidden>
+  <button class="close" id="btn-close-player" aria-label="Fechar transmissão">×</button>
+  <iframe id="player-frame" src="" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen title="SX TV — transmissão ao vivo"></iframe>
+</div>
+
+<!-- botão flutuante de instalação -->
+<button id="install-fab" class="install-fab" hidden>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>
+  Instalar SX TV
+</button>
+
+<script>
+(function(){
+  "use strict";
+
+  var ADMIN_PASSWORD = "102030Aa";
+  var LS_LINK = "sxtv_link";
+  var LS_EXPIRES = "sxtv_expires";
+  var LS_INSTALL_HIDDEN = "sxtv_install_hidden";
+  var MIN_HOURS = 1, MAX_HOURS = 12;
+
+  var screens = {
+    login: document.getElementById("screen-login"),
+    admin: document.getElementById("screen-admin"),
+    watch: document.getElementById("screen-watch")
+  };
+
+  function showScreen(name){
+    Object.keys(screens).forEach(function(k){
+      screens[k].hidden = (k !== name);
+    });
+  }
+
+  function getStream(){
+    var link = localStorage.getItem(LS_LINK);
+    var expires = parseInt(localStorage.getItem(LS_EXPIRES), 10);
+    if(!link || !expires || isNaN(expires)) return null;
+    if(Date.now() >= expires) return null;
+    return { link: link, expires: expires };
+  }
+
+  function clearStream(){
+    localStorage.removeItem(LS_LINK);
+    localStorage.removeItem(LS_EXPIRES);
+  }
+
+  function saveStream(link, hours){
+    var expires = Date.now() + hours * 60 * 60 * 1000;
+    localStorage.setItem(LS_LINK, link);
+    localStorage.setItem(LS_EXPIRES, String(expires));
+  }
+
+  // Alguns serviços (como o YouTube) não permitem abrir o link normal dentro
+  // de um iframe. Convertemos automaticamente para o formato "embed" que eles
+  // aceitam, para que o usuário possa colar o link comum sem se preocupar.
+  function toEmbeddableUrl(rawUrl){
+    var url;
+    try{ url = new URL(rawUrl); }
+    catch(err){ return rawUrl; }
+
+    var host = url.hostname.replace(/^www\./, "");
+
+    if(host === "youtube.com" || host === "m.youtube.com" || host === "youtube-nocookie.com"){
+      var videoId = "";
+      if(url.pathname === "/watch"){
+        videoId = url.searchParams.get("v") || "";
+      } else if(url.pathname.indexOf("/live/") === 0){
+        videoId = url.pathname.split("/live/")[1].split("/")[0];
+      } else if(url.pathname.indexOf("/embed/") === 0){
+        videoId = url.pathname.split("/embed/")[1].split("/")[0];
+      } else if(url.pathname.indexOf("/shorts/") === 0){
+        videoId = url.pathname.split("/shorts/")[1].split("/")[0];
+      }
+      if(videoId){
+        return "https://www.youtube.com/embed/" + videoId + "?autoplay=1&playsinline=1&rel=0";
+      }
+      return rawUrl;
+    }
+
+    if(host === "youtu.be"){
+      var id = url.pathname.replace(/^\//, "").split("/")[0];
+      if(id){
+        return "https://www.youtube.com/embed/" + id + "?autoplay=1&playsinline=1&rel=0";
+      }
+      return rawUrl;
+    }
+
+    return rawUrl;
+  }
+
+  var settingsBtn = document.getElementById("btn-settings");
+
+  function render(){
+    var stream = getStream();
+    if(stream){
+      showScreen("watch");
+      settingsBtn.hidden = false;
+    } else {
+      clearStream();
+      showScreen("login");
+      settingsBtn.hidden = true;
+      closePlayer();
+    }
+  }
+
+  // ---------- Tela de login (primeiro acesso) ----------
+  var formLogin = document.getElementById("form-login");
+  var inputPassword = document.getElementById("input-password");
+  var loginHint = document.getElementById("login-hint");
+
+  formLogin.addEventListener("submit", function(e){
+    e.preventDefault();
+    if(inputPassword.value === ADMIN_PASSWORD){
+      loginHint.textContent = "";
+      inputPassword.value = "";
+      openAdminForm();
+    } else {
+      loginHint.textContent = "Senha incorreta.";
+      inputPassword.value = "";
+      inputPassword.focus();
+    }
+  });
+
+  // ---------- Painel do administrador ----------
+  var formAdmin = document.getElementById("form-admin");
+  var inputLink = document.getElementById("input-link");
+  var hoursValueEl = document.getElementById("hours-value");
+  var adminHint = document.getElementById("admin-hint");
+  var btnHoursMinus = document.getElementById("btn-hours-minus");
+  var btnHoursPlus = document.getElementById("btn-hours-plus");
+  var hours = 1;
+
+  function renderHours(){
+    hoursValueEl.textContent = hours;
+    btnHoursMinus.disabled = hours <= MIN_HOURS;
+    btnHoursPlus.disabled = hours >= MAX_HOURS;
+  }
+  btnHoursMinus.addEventListener("click", function(){
+    hours = Math.max(MIN_HOURS, hours - 1);
+    renderHours();
+  });
+  btnHoursPlus.addEventListener("click", function(){
+    hours = Math.min(MAX_HOURS, hours + 1);
+    renderHours();
+  });
+
+  function openAdminForm(){
+    hours = 1;
+    renderHours();
+    inputLink.value = "";
+    adminHint.textContent = "";
+    showScreen("admin");
+    settingsBtn.hidden = true;
+    setTimeout(function(){ inputLink.focus(); }, 30);
+  }
+
+  formAdmin.addEventListener("submit", function(e){
+    e.preventDefault();
+    var link = inputLink.value.trim();
+    if(!link){
+      adminHint.textContent = "Cole o link da transmissão.";
+      return;
+    }
+    try{ new URL(link); }
+    catch(err){
+      adminHint.textContent = "Link inválido. Verifique e tente novamente.";
+      return;
+    }
+    saveStream(toEmbeddableUrl(link), hours);
+    render();
+  });
+
+  // ---------- Reabrir configurações a partir da tela "Assistir" ----------
+  var modalReauth = document.getElementById("modal-reauth");
+  var formReauth = document.getElementById("form-reauth");
+  var inputPassword2 = document.getElementById("input-password-2");
+  var reauthHint = document.getElementById("reauth-hint");
+  var btnReauthCancel = document.getElementById("btn-reauth-cancel");
+
+  settingsBtn.addEventListener("click", function(){
+    inputPassword2.value = "";
+    reauthHint.textContent = "";
+    modalReauth.hidden = false;
+    setTimeout(function(){ inputPassword2.focus(); }, 30);
+  });
+  btnReauthCancel.addEventListener("click", function(){
+    modalReauth.hidden = true;
+  });
+  formReauth.addEventListener("submit", function(e){
+    e.preventDefault();
+    if(inputPassword2.value === ADMIN_PASSWORD){
+      modalReauth.hidden = true;
+      // pré-preenche com a transmissão atual, caso exista
+      var stream = getStream();
+      openAdminForm();
+      if(stream){
+        inputLink.value = stream.link;
+      }
+    } else {
+      reauthHint.textContent = "Senha incorreta.";
+      inputPassword2.value = "";
+      inputPassword2.focus();
+    }
+  });
+
+  // ---------- Assistir ----------
+  var player = document.getElementById("player");
+  var playerFrame = document.getElementById("player-frame");
+  var btnWatch = document.getElementById("btn-watch");
+  var btnClosePlayer = document.getElementById("btn-close-player");
+
+  function requestFS(el){
+    if(el.requestFullscreen) return el.requestFullscreen();
+    if(el.webkitRequestFullscreen) return el.webkitRequestFullscreen();
+    if(el.webkitEnterFullscreen) return el.webkitEnterFullscreen(); // iOS Safari (vídeo/iframe)
+    if(el.msRequestFullscreen) return el.msRequestFullscreen();
+    return Promise.resolve();
+  }
+  function exitFS(){
+    if(document.exitFullscreen) return document.exitFullscreen().catch(function(){});
+    if(document.webkitExitFullscreen) return document.webkitExitFullscreen();
+    if(document.msExitFullscreen) return document.msExitFullscreen();
+  }
+  function isFullscreen(){
+    return !!(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement);
+  }
+
+  btnWatch.addEventListener("click", function(){
+    var stream = getStream();
+    if(!stream){ render(); return; }
+    playerFrame.src = stream.link;
+    player.hidden = false;
+    var fs = requestFS(player);
+    if(fs && fs.catch) fs.catch(function(){});
+  });
+
+  function closePlayer(){
+    player.hidden = true;
+    playerFrame.src = "";
+    if(isFullscreen()){
+      exitFS();
+    }
+  }
+  btnClosePlayer.addEventListener("click", closePlayer);
+
+  // ---------- Expiração automática ----------
+  // Só verifica expiração quando a transmissão já está no ar (tela "Assistir" visível).
+  // Assim o formulário de senha/admin não é interrompido enquanto o link ainda não foi salvo.
+  setInterval(function(){
+    if(!screens.watch.hidden){
+      var stream = getStream();
+      if(!stream){
+        render();
+      }
+    }
+  }, 15000);
+
+  // ---------- Instalar app (fica flutuando até ser clicado) ----------
+  var installFab = document.getElementById("install-fab");
+  var deferredPrompt = null;
+
+  function installAlreadyHidden(){
+    return localStorage.getItem(LS_INSTALL_HIDDEN) === "true";
+  }
+  function hideInstallForever(){
+    localStorage.setItem(LS_INSTALL_HIDDEN, "true");
+    installFab.hidden = true;
+  }
+
+  window.addEventListener("beforeinstallprompt", function(e){
+    e.preventDefault();
+    deferredPrompt = e;
+    if(!installAlreadyHidden()){
+      installFab.hidden = false;
+    }
+  });
+
+  window.addEventListener("appinstalled", function(){
+    hideInstallForever();
+  });
+
+  if(window.matchMedia && window.matchMedia("(display-mode: standalone)").matches){
+    installFab.hidden = true;
+  }
+
+  installFab.addEventListener("click", function(){
+    if(deferredPrompt){
+      deferredPrompt.prompt();
+      deferredPrompt.userChoice.finally(function(){
+        deferredPrompt = null;
+      });
+    } else {
+      alert("Para instalar: abra o menu do navegador e escolha \"Adicionar à tela inicial\" ou \"Instalar app\".");
+    }
+    hideInstallForever();
+  });
+
+  // ---------- Service worker ----------
+  if("serviceWorker" in navigator){
+    window.addEventListener("load", function(){
+      navigator.serviceWorker.register("sw.js").catch(function(){});
+    });
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>
